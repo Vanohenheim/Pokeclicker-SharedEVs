@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Pokeclicker - Shared EVs Rework
 // @namespace    Pokeclicker.CustomScripts
-// @version      5.3.1
+// @version      5.3.2
 // @description  Shared EVs - minimal party panel with reactive auto-updates
 // @match        https://www.pokeclicker.com/*
 // @grant        none
@@ -166,8 +166,10 @@
         panel.innerHTML = `
             <style>
                 #sharedEVsDisplay {
-                    padding: 4px 8px 8px;
+                    padding: 8px 10px 10px;
                     font-family: inherit;
+                    font-size: 14px;
+                    line-height: 1.5;
                 }
                 #sharedEVsDisplay .sev-header {
                     display: flex;
@@ -175,7 +177,7 @@
                     justify-content: space-between;
                     gap: 8px;
                     width: 100%;
-                    padding: 4px 0;
+                    padding: 6px 0;
                     border: 0;
                     background: transparent;
                     color: inherit;
@@ -183,50 +185,39 @@
                     text-align: left;
                     cursor: pointer;
                 }
-                #sharedEVsDisplay .sev-title {
-                    display: flex;
-                    align-items: center;
-                    gap: 6px;
-                    font-weight: 600;
-                }
-                #sharedEVsDisplay .sev-dot {
-                    width: 7px;
-                    height: 7px;
-                    border-radius: 50%;
-                    background: #6c757d;
-                }
-                #sharedEVsDisplay .sev-dot.on { background: #28a745; }
-                #sharedEVsDisplay .sev-dot.off { background: #dc3545; }
+                #sharedEVsDisplay .sev-title { font-weight: 600; }
                 #sharedEVsDisplay .sev-header-summary {
-                    opacity: 0.75;
-                    font-size: 11px;
+                    opacity: 0.85;
+                    font-size: 12px;
                 }
-                #sharedEVsDisplay .sev-body { padding-top: 4px; }
+                #sharedEVsDisplay .sev-body { padding-top: 6px; }
                 #sharedEVsDisplay .sev-row {
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
                     gap: 8px;
-                    padding: 2px 0;
-                    line-height: 1.5;
+                    padding: 4px 0;
+                    line-height: 1.6;
                 }
-                #sharedEVsDisplay .sev-row small { opacity: 0.75; }
+                #sharedEVsDisplay .sev-row small {
+                    opacity: 0.85;
+                    font-size: 12px;
+                }
+                #sharedEVsDisplay .sev-row strong,
+                #sharedEVsDisplay .sev-row span { font-variant-numeric: tabular-nums; }
                 #sharedEVsDisplay .sev-toggle {
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
-                    padding-top: 6px;
+                    padding-top: 8px;
                 }
-                #sharedEVsDisplay .sev-switch { min-width: 48px; }
+                #sharedEVsDisplay .sev-switch { min-width: 52px; }
             </style>
 
             <button class="sev-header" type="button" data-toggle="collapse"
                     data-target="#sharedEVsInner" aria-controls="sharedEVsInner"
                     aria-expanded="true">
-                <span class="sev-title">
-                    <span id="shared-evs-v5-dot" class="sev-dot on"></span>
-                    Shared EVs
-                </span>
+                <span class="sev-title">Shared EVs</span>
                 <small id="shared-evs-v5-header" class="sev-header-summary">0 (0.00×)</small>
             </button>
 
@@ -321,12 +312,6 @@
         setText('shared-evs-v5-header',
             stats.shared.toLocaleString('en-US') + ' (' +
             stats.multiplier.toFixed(2) + '×)');
-
-        const dot = document.getElementById('shared-evs-v5-dot');
-        if (dot) {
-            const dotClass = 'sev-dot ' + (enabled ? 'on' : 'off');
-            if (dot.className !== dotClass) dot.className = dotClass;
-        }
 
         const button = document.getElementById('shared-evs-v5-toggle');
         if (button) {
@@ -498,7 +483,7 @@
         initialized = true;
         window.__sharedEVsV5Initialized = true;
 
-        console.log('[Shared EVs] Version 5.3.1 initialized!', {
+        console.log('[Shared EVs] Version 5.3.2 initialized!', {
             pokemon: getPokemonList().length,
             enabled
         });
