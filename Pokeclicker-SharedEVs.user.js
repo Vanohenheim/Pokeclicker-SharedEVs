@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Pokeclicker - Shared EVs Rework
 // @namespace    Pokeclicker.CustomScripts
-// @version      5.3.2
+// @version      5.3.3
 // @description  Shared EVs - minimal party panel with reactive auto-updates
 // @match        https://www.pokeclicker.com/*
 // @grant        none
@@ -92,29 +92,15 @@
 
     function computeStats() {
         const party = getPokemonList();
-        let totalEP = 0;
-        let resistantEP = 0;
         let resistantCount = 0;
 
         for (const pokemon of party) {
-            const ep = getEP(pokemon);
-            totalEP += ep;
             if (isResistant(pokemon)) {
                 resistantCount++;
-                resistantEP += ep;
             }
         }
 
-        const sharedEVs = totalEP / GameConstants.EP_EV_RATIO;
-        const individualAverage = resistantCount
-            ? resistantEP / resistantCount / GameConstants.EP_EV_RATIO
-            : 0;
-
         return {
-            shared: Math.floor(sharedEVs),
-            multiplier: individualAverage > 0
-                ? sharedEVs / individualAverage
-                : 0,
             resistant: resistantCount,
             nonResistant: party.length - resistantCount,
             total: party.length
@@ -174,22 +160,17 @@
                 #sharedEVsDisplay .sev-header {
                     display: flex;
                     align-items: center;
-                    justify-content: space-between;
-                    gap: 8px;
+                    justify-content: center;
                     width: 100%;
                     padding: 6px 0;
                     border: 0;
                     background: transparent;
                     color: inherit;
                     font: inherit;
-                    text-align: left;
+                    text-align: center;
                     cursor: pointer;
                 }
-                #sharedEVsDisplay .sev-title { font-weight: 600; }
-                #sharedEVsDisplay .sev-header-summary {
-                    opacity: 0.85;
-                    font-size: 12px;
-                }
+                #sharedEVsDisplay .sev-title { font-weight: 700; }
                 #sharedEVsDisplay .sev-body { padding-top: 6px; }
                 #sharedEVsDisplay .sev-row {
                     display: flex;
@@ -218,19 +199,10 @@
                     data-target="#sharedEVsInner" aria-controls="sharedEVsInner"
                     aria-expanded="true">
                 <span class="sev-title">Shared EVs</span>
-                <small id="shared-evs-v5-header" class="sev-header-summary">0 (0.00×)</small>
             </button>
 
             <div id="sharedEVsInner" class="collapse show">
                 <div class="sev-body">
-                    <div class="sev-row">
-                        <small>Shared EVs</small>
-                        <strong id="shared-evs-v5-total">0</strong>
-                    </div>
-                    <div class="sev-row">
-                        <small>Multiplier</small>
-                        <strong id="shared-evs-v5-multiplier">0.00×</strong>
-                    </div>
                     <div class="sev-row">
                         <small>Resistant</small>
                         <span id="shared-evs-v5-count">0</span>
@@ -294,12 +266,6 @@
             return;
         }
 
-        setText('shared-evs-v5-total',
-            stats.shared.toLocaleString('en-US'));
-
-        setText('shared-evs-v5-multiplier',
-            stats.multiplier.toFixed(2) + '×');
-
         setText('shared-evs-v5-count',
             stats.resistant.toLocaleString('en-US'));
 
@@ -308,10 +274,6 @@
 
         setText('shared-evs-v5-party',
             stats.total.toLocaleString('en-US'));
-
-        setText('shared-evs-v5-header',
-            stats.shared.toLocaleString('en-US') + ' (' +
-            stats.multiplier.toFixed(2) + '×)');
 
         const button = document.getElementById('shared-evs-v5-toggle');
         if (button) {
@@ -483,7 +445,7 @@
         initialized = true;
         window.__sharedEVsV5Initialized = true;
 
-        console.log('[Shared EVs] Version 5.3.2 initialized!', {
+        console.log('[Shared EVs] Version 5.3.3 initialized!', {
             pokemon: getPokemonList().length,
             enabled
         });
