@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Pokeclicker - Shared EVs Rework
 // @namespace    Pokeclicker.CustomScripts
-// @version      5.3.3
+// @version      5.3.4
 // @description  Shared EVs - minimal party panel with reactive auto-updates
 // @match        https://www.pokeclicker.com/*
 // @grant        none
@@ -152,33 +152,34 @@
         panel.innerHTML = `
             <style>
                 #sharedEVsDisplay {
-                    padding: 8px 10px 10px;
-                    font-family: inherit;
+                    padding: 6px 10px 8px;
+                    font-family: pokemonFont, "Helvetica Neue", sans-serif;
                     font-size: 14px;
-                    line-height: 1.5;
+                    line-height: 1.3;
                 }
                 #sharedEVsDisplay .sev-header {
                     display: flex;
                     align-items: center;
                     justify-content: center;
                     width: 100%;
-                    padding: 6px 0;
+                    padding: 4px 8px;
                     border: 0;
-                    background: transparent;
+                    border-radius: 4px;
+                    background: rgba(129, 129, 129, 0.3);
                     color: inherit;
                     font: inherit;
                     text-align: center;
                     cursor: pointer;
                 }
                 #sharedEVsDisplay .sev-title { font-weight: 700; }
-                #sharedEVsDisplay .sev-body { padding-top: 6px; }
+                #sharedEVsDisplay .sev-body { padding-top: 4px; }
                 #sharedEVsDisplay .sev-row {
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
                     gap: 8px;
-                    padding: 4px 0;
-                    line-height: 1.6;
+                    padding: 1px 0;
+                    line-height: 1.3;
                 }
                 #sharedEVsDisplay .sev-row small {
                     opacity: 0.85;
@@ -190,9 +191,12 @@
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
-                    padding-top: 8px;
+                    padding-top: 4px;
                 }
-                #sharedEVsDisplay .sev-switch { min-width: 52px; }
+                #sharedEVsDisplay .sev-switch {
+                    min-width: 52px;
+                    font-family: inherit;
+                }
             </style>
 
             <button class="sev-header" type="button" data-toggle="collapse"
@@ -445,7 +449,7 @@
         initialized = true;
         window.__sharedEVsV5Initialized = true;
 
-        console.log('[Shared EVs] Version 5.3.3 initialized!', {
+        console.log('[Shared EVs] Version 5.3.4 initialized!', {
             pokemon: getPokemonList().length,
             enabled
         });
