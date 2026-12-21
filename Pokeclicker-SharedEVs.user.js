@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Pokeclicker - Shared EVs Rework
 // @namespace    Pokeclicker.CustomScripts
-// @version      5.3.0
-// @description  Shared EVs - polished party panel with reactive auto-updates
+// @version      5.3.1
+// @description  Shared EVs - minimal party panel with reactive auto-updates
 // @match        https://www.pokeclicker.com/*
 // @grant        none
 // @sandbox      raw
@@ -166,320 +166,100 @@
         panel.innerHTML = `
             <style>
                 #sharedEVsDisplay {
-                    --sev-bg: #0f172a;
-                    --sev-surface: #111c33;
-                    --sev-surface-2: #162440;
-                    --sev-border: rgba(148, 163, 184, 0.22);
-                    --sev-text: #f8fafc;
-                    --sev-muted: #94a3b8;
-                    --sev-accent: #34d399;
-                    --sev-accent-2: #60a5fa;
-                    --sev-danger: #fb7185;
-                    background: var(--sev-bg);
-                    border-top: 1px solid var(--sev-border);
-                    color: var(--sev-text);
+                    padding: 4px 8px 8px;
                     font-family: inherit;
                 }
-                #sharedEVsDisplay * { box-sizing: border-box; }
                 #sharedEVsDisplay .sev-header {
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
                     gap: 8px;
                     width: 100%;
-                    padding: 10px 12px;
+                    padding: 4px 0;
                     border: 0;
-                    border-bottom: 1px solid var(--sev-border);
-                    border-radius: 0;
-                    background: linear-gradient(135deg, rgba(96, 165, 250, 0.16), rgba(52, 211, 153, 0.10)), var(--sev-bg);
-                    color: var(--sev-text);
+                    background: transparent;
+                    color: inherit;
                     font: inherit;
                     text-align: left;
                     cursor: pointer;
                 }
-                #sharedEVsDisplay .sev-header:hover {
-                    background: linear-gradient(135deg, rgba(96, 165, 250, 0.22), rgba(52, 211, 153, 0.14)), var(--sev-bg);
-                }
-                #sharedEVsDisplay .sev-header:focus-visible {
-                    outline: 2px solid var(--sev-accent-2);
-                    outline-offset: -2px;
-                }
                 #sharedEVsDisplay .sev-title {
                     display: flex;
                     align-items: center;
-                    gap: 8px;
-                    min-width: 0;
-                }
-                #sharedEVsDisplay .sev-icon {
-                    width: 22px;
-                    height: 22px;
-                    flex: 0 0 auto;
-                    color: var(--sev-accent);
-                }
-                #sharedEVsDisplay .sev-name {
-                    font-weight: 700;
-                    letter-spacing: 0.01em;
-                }
-                #sharedEVsDisplay .sev-header-meta {
-                    display: flex;
-                    align-items: center;
                     gap: 6px;
-                    min-width: 0;
-                }
-                #sharedEVsDisplay .sev-header-summary {
-                    max-width: 120px;
-                    overflow: hidden;
-                    color: var(--sev-muted);
-                    font-size: 11px;
-                    text-overflow: ellipsis;
-                    white-space: nowrap;
+                    font-weight: 600;
                 }
                 #sharedEVsDisplay .sev-dot {
-                    width: 8px;
-                    height: 8px;
-                    flex: 0 0 auto;
+                    width: 7px;
+                    height: 7px;
                     border-radius: 50%;
-                    background: #64748b;
-                    box-shadow: 0 0 0 3px rgba(100, 116, 139, 0.12);
+                    background: #6c757d;
                 }
-                #sharedEVsDisplay .sev-dot.on {
-                    background: var(--sev-accent);
-                    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.14);
+                #sharedEVsDisplay .sev-dot.on { background: #28a745; }
+                #sharedEVsDisplay .sev-dot.off { background: #dc3545; }
+                #sharedEVsDisplay .sev-header-summary {
+                    opacity: 0.75;
+                    font-size: 11px;
                 }
-                #sharedEVsDisplay .sev-dot.off {
-                    background: var(--sev-danger);
-                    box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.14);
-                }
-                #sharedEVsDisplay .sev-body { padding: 12px; }
-                #sharedEVsDisplay .sev-hero {
-                    display: grid;
-                    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-                    gap: 8px;
-                    margin-bottom: 12px;
-                }
-                #sharedEVsDisplay .sev-stat {
-                    padding: 10px;
-                    border: 1px solid var(--sev-border);
-                    border-radius: 10px;
-                    background: var(--sev-surface);
-                }
-                #sharedEVsDisplay .sev-stat-label {
-                    display: block;
-                    color: var(--sev-muted);
-                    font-size: 10px;
-                    letter-spacing: 0.08em;
-                    text-transform: uppercase;
-                }
-                #sharedEVsDisplay .sev-stat-value {
-                    display: block;
-                    margin-top: 2px;
-                    font-size: 20px;
-                    font-variant-numeric: tabular-nums;
-                    line-height: 1.2;
-                }
-                #sharedEVsDisplay .sev-stat-primary .sev-stat-value { color: var(--sev-accent); }
-                #sharedEVsDisplay .sev-stat-secondary .sev-stat-value {
-                    color: var(--sev-accent-2);
-                    font-size: 18px;
-                }
-                #sharedEVsDisplay .sev-section-label {
-                    margin-bottom: 6px;
-                    color: var(--sev-muted);
-                    font-size: 10px;
-                    font-weight: 700;
-                    letter-spacing: 0.08em;
-                    text-transform: uppercase;
-                }
-                #sharedEVsDisplay .sev-breakdown { display: grid; gap: 6px; }
+                #sharedEVsDisplay .sev-body { padding-top: 4px; }
                 #sharedEVsDisplay .sev-row {
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
                     gap: 8px;
-                    padding: 5px 8px;
-                    border-radius: 7px;
-                    background: rgba(148, 163, 184, 0.06);
-                    font-size: 12px;
+                    padding: 2px 0;
+                    line-height: 1.5;
                 }
-                #sharedEVsDisplay .sev-row small { color: var(--sev-muted); }
-                #sharedEVsDisplay .sev-row span,
-                #sharedEVsDisplay .sev-row strong { font-variant-numeric: tabular-nums; }
-                #sharedEVsDisplay .sev-progress {
-                    height: 6px;
-                    margin: 10px 0;
-                    overflow: hidden;
-                    border-radius: 999px;
-                    background: rgba(251, 113, 133, 0.35);
-                }
-                #sharedEVsDisplay .sev-progress-bar {
-                    display: block;
-                    width: 0;
-                    height: 100%;
-                    border-radius: inherit;
-                    background: linear-gradient(90deg, var(--sev-accent), var(--sev-accent-2));
-                    transition: width 0.25s ease;
-                }
-                #sharedEVsDisplay .sev-legend {
-                    display: flex;
-                    justify-content: space-between;
-                    gap: 8px;
-                    margin-bottom: 12px;
-                    color: var(--sev-muted);
-                    font-size: 11px;
-                }
-                #sharedEVsDisplay .sev-legend span {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 5px;
-                }
-                #sharedEVsDisplay .sev-legend i {
-                    width: 6px;
-                    height: 6px;
-                    border-radius: 50%;
-                    background: var(--sev-accent);
-                }
-                #sharedEVsDisplay .sev-legend .sev-legend-off i { background: var(--sev-danger); }
+                #sharedEVsDisplay .sev-row small { opacity: 0.75; }
                 #sharedEVsDisplay .sev-toggle {
                     display: flex;
                     align-items: center;
                     justify-content: space-between;
-                    gap: 12px;
-                    padding: 10px;
-                    border: 1px solid var(--sev-border);
-                    border-radius: 10px;
-                    background: var(--sev-surface-2);
+                    padding-top: 6px;
                 }
-                #sharedEVsDisplay .sev-toggle-copy { display: grid; gap: 2px; }
-                #sharedEVsDisplay .sev-toggle-title { font-size: 12px; font-weight: 600; }
-                #sharedEVsDisplay .sev-toggle-hint {
-                    color: var(--sev-muted);
-                    font-size: 11px;
-                    line-height: 1.35;
-                }
-                #sharedEVsDisplay .sev-switch {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 7px;
-                    flex: 0 0 auto;
-                    padding: 4px 8px;
-                    border: 1px solid var(--sev-border);
-                    border-radius: 999px;
-                    background: #1e293b;
-                    color: var(--sev-muted);
-                    cursor: pointer;
-                    font: inherit;
-                    font-size: 11px;
-                    font-weight: 700;
-                }
-                #sharedEVsDisplay .sev-switch:hover { border-color: var(--sev-accent); }
-                #sharedEVsDisplay .sev-switch:focus-visible {
-                    outline: 2px solid var(--sev-accent-2);
-                    outline-offset: 2px;
-                }
-                #sharedEVsDisplay .sev-switch-track {
-                    position: relative;
-                    width: 28px;
-                    height: 16px;
-                    border-radius: 999px;
-                    background: #475569;
-                    transition: background 0.2s ease;
-                }
-                #sharedEVsDisplay .sev-switch-thumb {
-                    position: absolute;
-                    top: 2px;
-                    left: 2px;
-                    width: 12px;
-                    height: 12px;
-                    border-radius: 50%;
-                    background: #f8fafc;
-                    transition: transform 0.2s ease;
-                }
-                #sharedEVsDisplay .sev-switch[aria-checked="true"] {
-                    border-color: rgba(52, 211, 153, 0.45);
-                    color: var(--sev-accent);
-                }
-                #sharedEVsDisplay .sev-switch[aria-checked="true"] .sev-switch-track { background: var(--sev-accent); }
-                #sharedEVsDisplay .sev-switch[aria-checked="true"] .sev-switch-thumb { transform: translateX(12px); }
-                #sharedEVsDisplay .sev-footer {
-                    margin: 10px 2px 0;
-                    color: var(--sev-muted);
-                    font-size: 11px;
-                    line-height: 1.4;
-                }
-                @media (max-width: 360px) {
-                    #sharedEVsDisplay .sev-hero { grid-template-columns: 1fr; }
-                    #sharedEVsDisplay .sev-header-summary { max-width: 90px; }
-                }
+                #sharedEVsDisplay .sev-switch { min-width: 48px; }
             </style>
 
             <button class="sev-header" type="button" data-toggle="collapse"
                     data-target="#sharedEVsInner" aria-controls="sharedEVsInner"
                     aria-expanded="true">
                 <span class="sev-title">
-                    <svg class="sev-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"></circle>
-                        <path d="M3 12h18" stroke="currentColor" stroke-width="2"></path>
-                        <circle cx="12" cy="12" r="3" fill="currentColor"></circle>
-                    </svg>
-                    <span class="sev-name">Shared EVs</span>
-                </span>
-                <span class="sev-header-meta">
                     <span id="shared-evs-v5-dot" class="sev-dot on"></span>
-                    <small id="shared-evs-v5-header" class="sev-header-summary">0 (0.00×)</small>
+                    Shared EVs
                 </span>
+                <small id="shared-evs-v5-header" class="sev-header-summary">0 (0.00×)</small>
             </button>
 
             <div id="sharedEVsInner" class="collapse show">
                 <div class="sev-body">
-                    <div class="sev-hero">
-                        <div class="sev-stat sev-stat-primary">
-                            <span class="sev-stat-label">Shared EVs</span>
-                            <strong id="shared-evs-v5-total" class="sev-stat-value">0</strong>
-                        </div>
-                        <div class="sev-stat sev-stat-secondary">
-                            <span class="sev-stat-label">Multiplier</span>
-                            <strong id="shared-evs-v5-multiplier" class="sev-stat-value">0.00×</strong>
-                        </div>
+                    <div class="sev-row">
+                        <small>Shared EVs</small>
+                        <strong id="shared-evs-v5-total">0</strong>
                     </div>
-
-                    <div class="sev-section-label">Party breakdown</div>
-                    <div class="sev-breakdown">
-                        <div class="sev-row">
-                            <small>Resistant</small>
-                            <span id="shared-evs-v5-count">0</span>
-                        </div>
-                        <div class="sev-row">
-                            <small>Non-resistant</small>
-                            <span id="shared-evs-v5-noncount">0</span>
-                        </div>
-                        <div class="sev-row">
-                            <small>Total Pokémon</small>
-                            <span id="shared-evs-v5-party">0</span>
-                        </div>
+                    <div class="sev-row">
+                        <small>Multiplier</small>
+                        <strong id="shared-evs-v5-multiplier">0.00×</strong>
                     </div>
-
-                    <div class="sev-progress" aria-hidden="true">
-                        <span id="shared-evs-v5-resistant-bar" class="sev-progress-bar"></span>
+                    <div class="sev-row">
+                        <small>Resistant</small>
+                        <span id="shared-evs-v5-count">0</span>
                     </div>
-                    <div class="sev-legend">
-                        <span><i></i>Resistant</span>
-                        <span class="sev-legend-off"><i></i>Non-resistant</span>
+                    <div class="sev-row">
+                        <small>Non-resistant</small>
+                        <span id="shared-evs-v5-noncount">0</span>
                     </div>
-
+                    <div class="sev-row">
+                        <small>Total Pokémon</small>
+                        <span id="shared-evs-v5-party">0</span>
+                    </div>
                     <div class="sev-toggle">
-                        <div class="sev-toggle-copy">
-                            <span class="sev-toggle-title">Share party EVs</span>
-                            <span class="sev-toggle-hint">Resistant Pokémon use the shared total</span>
-                        </div>
-                        <button id="shared-evs-v5-toggle" type="button" class="sev-switch"
+                        <small>Sharing</small>
+                        <button id="shared-evs-v5-toggle" type="button"
+                                class="btn btn-sm btn-success sev-switch"
                                 role="switch" aria-checked="true" aria-label="Share party EVs">
-                            <span class="sev-switch-track" aria-hidden="true">
-                                <span class="sev-switch-thumb"></span>
-                            </span>
                             <span id="shared-evs-v5-toggle-text">ON</span>
                         </button>
                     </div>
-                    <p class="sev-footer">EVs are shared across your entire party.</p>
                 </div>
             </div>
         `;
@@ -501,13 +281,6 @@
         value = String(value);
         if (element.textContent !== value) {
             element.textContent = value;
-        }
-    }
-
-    function setStyle(id, property, value) {
-        const element = document.getElementById(id);
-        if (element && element.style[property] !== value) {
-            element.style[property] = value;
         }
     }
 
@@ -549,12 +322,6 @@
             stats.shared.toLocaleString('en-US') + ' (' +
             stats.multiplier.toFixed(2) + '×)');
 
-        const resistantPercent = stats.total > 0
-            ? stats.resistant / stats.total * 100
-            : 0;
-        setStyle('shared-evs-v5-resistant-bar', 'width',
-            resistantPercent.toFixed(2) + '%');
-
         const dot = document.getElementById('shared-evs-v5-dot');
         if (dot) {
             const dotClass = 'sev-dot ' + (enabled ? 'on' : 'off');
@@ -567,6 +334,8 @@
             if (button.getAttribute('aria-checked') !== state) {
                 button.setAttribute('aria-checked', state);
             }
+            button.classList.toggle('btn-success', enabled);
+            button.classList.toggle('btn-danger', !enabled);
         }
         setText('shared-evs-v5-toggle-text', enabled ? 'ON' : 'OFF');
     }
@@ -729,7 +498,7 @@
         initialized = true;
         window.__sharedEVsV5Initialized = true;
 
-        console.log('[Shared EVs] Version 5.3.0 initialized!', {
+        console.log('[Shared EVs] Version 5.3.1 initialized!', {
             pokemon: getPokemonList().length,
             enabled
         });
