@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Pokeclicker - Shared EVs Rework
 // @namespace    Pokeclicker.CustomScripts
-// @version      5.3.4
+// @version      5.3.5
 // @description  Shared EVs - minimal party panel with reactive auto-updates
 // @match        https://www.pokeclicker.com/*
 // @grant        none
@@ -153,7 +153,9 @@
             <style>
                 #sharedEVsDisplay {
                     padding: 6px 10px 8px;
-                    font-family: pokemonFont, "Helvetica Neue", sans-serif;
+                    background-color: #fff;
+                    color: #222;
+                    font-family: "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
                     font-size: 14px;
                     line-height: 1.3;
                 }
@@ -164,8 +166,8 @@
                     width: 100%;
                     padding: 4px 8px;
                     border: 0;
-                    border-radius: 4px;
-                    background: rgba(129, 129, 129, 0.3);
+                    border-radius: 0;
+                    background: rgba(0, 0, 0, 0.03);
                     color: inherit;
                     font: inherit;
                     text-align: center;
@@ -449,7 +451,7 @@
         initialized = true;
         window.__sharedEVsV5Initialized = true;
 
-        console.log('[Shared EVs] Version 5.3.4 initialized!', {
+        console.log('[Shared EVs] Version 5.3.5 initialized!', {
             pokemon: getPokemonList().length,
             enabled
         });
