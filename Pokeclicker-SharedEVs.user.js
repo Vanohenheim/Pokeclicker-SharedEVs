@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Pokeclicker - Shared EVs Rework
 // @namespace    Pokeclicker.CustomScripts
-// @version      5.1.0
-// @description  Shared EVs - compact English panel with reactive auto-updates
+// @version      5.3.5
+// @description  Shared EVs - minimal party panel with reactive auto-updates
 // @match        https://www.pokeclicker.com/*
 // @grant        none
 // @sandbox      raw
@@ -17,22 +17,22 @@
         CONTAINER_ID: 'customScriptsContainer',
         BODY_ID: 'customScriptsBody',
         PANEL_ID: 'sharedEVsDisplay',
-        FALLBACK_INTERVAL: 2000
+        FALLBACK_INTERVAL: 2000,
+        LOADER_INTERVAL: 500,
+        LOADER_MAX_RETRIES: 240
     };
 
     if (window.__sharedEVsV5Initialized) return;
 
     let enabled = true;
     let initialized = false;
+    let loaderRetries = 0;
 
     let totalEffortPoints;
     let enabledObservable;
 
     let partySubscription = null;
 
-    // Cache of last rendered values, so we only touch
-    // the DOM when something actually changed.
-    const lastRendered = {};
     const observedPokemon = new WeakSet();
     const patchedPokemon = new WeakSet();
 
@@ -62,57 +62,45 @@
     // GAME DATA
     // -----------------------------------------------
 
-    // caughtPokemon can be a plain array or a Knockout
-    // observableArray depending on the game state, so unwrap it.
+    // caughtPokemon, _effortPoints or pokerus can be plain
+    // values or Knockout observables depending on game state.
+    function unwrap(value) {
+        return ko.isObservable(value) ? value() : value;
+    }
+
     function getPokemonList() {
-        const list = App.game.party.caughtPokemon;
-        return ko.isObservable(list) ? list() : (list || []);
+        return unwrap(App.game.party.caughtPokemon) || [];
+    }
+
+    function getEP(pokemon) {
+        const raw = pokemon._effortPoints != null
+            ? pokemon._effortPoints
+            : pokemon.effortPoints;
+        return Number(unwrap(raw)) || 0;
+    }
+
+    function isResistant(pokemon) {
+        return Number(unwrap(pokemon.pokerus)) >= GameConstants.Pokerus.Resistant;
     }
 
     function getTotalEP() {
         return getPokemonList().reduce(
-            (sum, pokemon) => sum + Number(pokemon.effortPoints || 0),
+            (sum, pokemon) => sum + getEP(pokemon),
             0
         );
     }
 
-    function isResistant(pokemon) {
-        return pokemon.pokerus >= GameConstants.Pokerus.Resistant;
-    }
-
     function computeStats() {
         const party = getPokemonList();
+        let resistantCount = 0;
 
-        const resistant = party.filter(pokemon => {
-            try {
-                return isResistant(pokemon);
-            } catch (error) {
-                return false;
+        for (const pokemon of party) {
+            if (isResistant(pokemon)) {
+                resistantCount++;
             }
-        });
-        const resistantCount = resistant.length;
-
-        const sharedEVs =
-            getTotalEP() / GameConstants.EP_EV_RATIO;
-
-        const individualAverage = resistantCount
-            ? resistant.reduce(
-                (sum, p) => {
-                    try {
-                        return sum + Number(p._effortPoints());
-                    } catch (error) {
-                        return sum;
-                    }
-                },
-                0
-            ) / resistantCount / GameConstants.EP_EV_RATIO
-            : 0;
+        }
 
         return {
-            shared: Math.floor(sharedEVs),
-            multiplier: individualAverage > 0
-                ? sharedEVs / individualAverage
-                : 0,
             resistant: resistantCount,
             nonResistant: party.length - resistantCount,
             total: party.length
@@ -145,7 +133,6 @@
         `;
 
         leftColumn.appendChild(container);
-        console.log('[Shared EVs] Scripts container created');
         return container;
     }
 
@@ -157,84 +144,91 @@
         if (document.getElementById(CONFIG.PANEL_ID)) return;
 
         const body = document.getElementById(CONFIG.BODY_ID);
-        if (!body) throw new Error('Scripts container body not found');
+        if (!body) return;
 
         const panel = document.createElement('div');
         panel.id = CONFIG.PANEL_ID;
 
         panel.innerHTML = `
             <style>
+                #sharedEVsDisplay {
+                    padding: 6px 10px 8px;
+                    background-color: #fff;
+                    color: #222;
+                    font-family: "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+                    font-size: 14px;
+                    line-height: 1.3;
+                }
+                #sharedEVsDisplay .sev-header {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 100%;
+                    padding: 4px 8px;
+                    border: 0;
+                    border-radius: 0;
+                    background: rgba(0, 0, 0, 0.03);
+                    color: inherit;
+                    font: inherit;
+                    text-align: center;
+                    cursor: pointer;
+                }
+                #sharedEVsDisplay .sev-title { font-weight: 700; }
+                #sharedEVsDisplay .sev-body { padding-top: 4px; }
                 #sharedEVsDisplay .sev-row {
                     display: flex;
-                    justify-content: space-between;
                     align-items: center;
-                    padding: 0 8px;
-                    font-family: inherit;
-                    line-height: 1.6;
+                    justify-content: space-between;
+                    gap: 8px;
+                    padding: 1px 0;
+                    line-height: 1.3;
                 }
-                #sharedEVsDisplay .sev-row small { opacity: 0.75; }
-                #sharedEVsDisplay .sev-divider {
-                    border-top: 1px solid rgba(255,255,255,0.15);
-                    margin: 2px 8px;
+                #sharedEVsDisplay .sev-row small {
+                    opacity: 0.85;
+                    font-size: 12px;
                 }
+                #sharedEVsDisplay .sev-row strong,
+                #sharedEVsDisplay .sev-row span { font-variant-numeric: tabular-nums; }
                 #sharedEVsDisplay .sev-toggle {
                     display: flex;
-                    justify-content: space-between;
                     align-items: center;
-                    padding: 1px 8px 4px 8px;
+                    justify-content: space-between;
+                    padding-top: 4px;
                 }
-                #sharedEVsDisplay .sev-dot {
-                    width: 8px; height: 8px;
-                    border-radius: 50%;
-                    display: inline-block;
-                    margin-right: 5px;
-                    background: #6c757d;
+                #sharedEVsDisplay .sev-switch {
+                    min-width: 52px;
+                    font-family: inherit;
                 }
-                #sharedEVsDisplay .sev-dot.on  { background: #28a745; }
-                #sharedEVsDisplay .sev-dot.off { background: #dc3545; }
             </style>
 
-            <div class="card-header p-0 border-top"
-                 data-toggle="collapse"
-                 href="#sharedEVsInner"
-                 style="cursor:pointer;">
-                <div class="sev-toggle" style="padding: 4px 8px;">
-                    <span style="font-family: inherit;">
-                        <span id="shared-evs-v5-dot" class="sev-dot"></span>Shared EVs
-                    </span>
-                    <small id="shared-evs-v5-header" style="opacity:0.8;"></small>
-                </div>
-            </div>
+            <button class="sev-header" type="button" data-toggle="collapse"
+                    data-target="#sharedEVsInner" aria-controls="sharedEVsInner"
+                    aria-expanded="true">
+                <span class="sev-title">Shared EVs</span>
+            </button>
 
             <div id="sharedEVsInner" class="collapse show">
-                <div class="sev-row">
-                    <small>Shared EVs</small>
-                    <strong id="shared-evs-v5-total">0</strong>
-                </div>
-                <div class="sev-row">
-                    <small>Multiplier</small>
-                    <strong id="shared-evs-v5-multiplier" class="text-success">0×</strong>
-                </div>
-                <div class="sev-divider"></div>
-                <div class="sev-row">
-                    <small>Resistant</small>
-                    <span id="shared-evs-v5-count">0</span>
-                </div>
-                <div class="sev-row">
-                    <small>Non-resistant</small>
-                    <span id="shared-evs-v5-noncount">0</span>
-                </div>
-                <div class="sev-row">
-                    <small>Total Pokémon</small>
-                    <span id="shared-evs-v5-party">0</span>
-                </div>
-                <div class="sev-toggle">
-                    <small>Sharing</small>
-                    <button id="shared-evs-v5-toggle"
-                            class="btn btn-sm btn-success py-0"
-                            style="font-family: inherit;">
-                        ON
-                    </button>
+                <div class="sev-body">
+                    <div class="sev-row">
+                        <small>Resistant</small>
+                        <span id="shared-evs-v5-count">0</span>
+                    </div>
+                    <div class="sev-row">
+                        <small>Non-resistant</small>
+                        <span id="shared-evs-v5-noncount">0</span>
+                    </div>
+                    <div class="sev-row">
+                        <small>Total Pokémon</small>
+                        <span id="shared-evs-v5-party">0</span>
+                    </div>
+                    <div class="sev-toggle">
+                        <small>Sharing</small>
+                        <button id="shared-evs-v5-toggle" type="button"
+                                class="btn btn-sm btn-success sev-switch"
+                                role="switch" aria-checked="true" aria-label="Share party EVs">
+                            <span id="shared-evs-v5-toggle-text">ON</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         `;
@@ -244,8 +238,6 @@
         document
             .getElementById('shared-evs-v5-toggle')
             .addEventListener('click', toggleSharing);
-
-        refreshInterface();
     }
 
     // -----------------------------------------------
@@ -253,14 +245,16 @@
     // -----------------------------------------------
 
     function setText(id, value) {
-        if (lastRendered[id] === value) return;
-        lastRendered[id] = value;
         const element = document.getElementById(id);
-        if (element) element.textContent = value;
+        if (!element) return;
+        value = String(value);
+        if (element.textContent !== value) {
+            element.textContent = value;
+        }
     }
 
     function refreshInterface() {
-        if (!App.game?.party?.caughtPokemon) return;
+        if (typeof App === 'undefined' || !App.game?.party?.caughtPokemon) return;
 
         // If the game re-rendered the left column, the panel
         // may have been wiped: rebuild it so values show again.
@@ -268,19 +262,15 @@
             createScriptsContainer();
             createInterface();
         }
+        if (!document.getElementById(CONFIG.PANEL_ID)) return;
 
         let stats;
         try {
             stats = computeStats();
         } catch (error) {
+            console.error('[Shared EVs] Stats:', error);
             return;
         }
-
-        setText('shared-evs-v5-total',
-            stats.shared.toLocaleString('en-US'));
-
-        setText('shared-evs-v5-multiplier',
-            stats.multiplier.toFixed(2) + '×');
 
         setText('shared-evs-v5-count',
             stats.resistant.toLocaleString('en-US'));
@@ -291,26 +281,16 @@
         setText('shared-evs-v5-party',
             stats.total.toLocaleString('en-US'));
 
-        // Header summary: shared EVs + multiplier at a glance
-        setText('shared-evs-v5-header',
-            stats.shared.toLocaleString('en-US') + ' (' +
-            stats.multiplier.toFixed(2) + '×)');
-
-        const dot = document.getElementById('shared-evs-v5-dot');
-        if (dot) {
-            dot.className = 'sev-dot ' + (enabled ? 'on' : 'off');
-        }
-
         const button = document.getElementById('shared-evs-v5-toggle');
         if (button) {
-            setText('shared-evs-v5-toggle-text',
-                enabled ? 'ON' : 'OFF');
-            if (button.textContent !== (enabled ? 'ON' : 'OFF')) {
-                button.textContent = enabled ? 'ON' : 'OFF';
+            const state = enabled ? 'true' : 'false';
+            if (button.getAttribute('aria-checked') !== state) {
+                button.setAttribute('aria-checked', state);
             }
             button.classList.toggle('btn-success', enabled);
             button.classList.toggle('btn-danger', !enabled);
         }
+        setText('shared-evs-v5-toggle-text', enabled ? 'ON' : 'OFF');
     }
 
     // -----------------------------------------------
@@ -329,10 +309,7 @@
         for (const pokemon of party) {
             if (!observedPokemon.has(pokemon)) {
                 const observable = pokemon._effortPoints;
-                if (
-                    typeof observable === 'function' &&
-                    typeof observable.subscribe === 'function'
-                ) {
+                if (typeof observable?.subscribe === 'function') {
                     observable.subscribe(refreshTotal);
                     observedPokemon.add(pokemon);
                 }
@@ -349,12 +326,10 @@
 
     function subscribeToParty() {
         // React to caught/released pokemon without polling.
+        // observePokemon() already triggers a full refresh.
         const list = App.game.party.caughtPokemon;
         if (ko.isObservable(list) && !partySubscription) {
-            partySubscription = list.subscribe(() => {
-                observePokemon();
-                refreshInterface();
-            });
+            partySubscription = list.subscribe(() => observePokemon());
         }
     }
 
@@ -369,10 +344,8 @@
             return Math.floor(pokemon.calculateEVs());
         });
 
-        const newValue = pokemon.evs();
-
         if (oldEVs && typeof oldEVs.notifySubscribers === 'function') {
-            oldEVs.notifySubscribers(newValue);
+            oldEVs.notifySubscribers(pokemon.evs());
         }
 
         if (typeof pokemon.calculateEVAttackBonus === 'function') {
@@ -391,8 +364,11 @@
     function patchCalculateEVs() {
         const prototype = PartyPokemon.prototype;
 
+        // Warn instead of throwing: a throw here made the loader
+        // log an error every 500ms forever.
         if (prototype.__sharedEVsV5Patched) {
-            throw new Error('Shared EVs patch already detected');
+            console.warn('[Shared EVs] calculateEVs already patched, skipping');
+            return;
         }
 
         const originalCalculateEVs = prototype.calculateEVs;
@@ -426,14 +402,19 @@
 
     function toggleSharing() {
         enabled = !enabled;
+        // The patched calculateEVs reads enabledObservable, so all
+        // pokemon.evs computeds are invalidated automatically.
         enabledObservable(enabled);
         saveSettings();
 
-        getPokemonList().forEach(pokemon => {
-            pokemon.evs();
-            pokemon.calculateEVAttackBonus();
-            pokemon._attack();
-        });
+        for (const pokemon of getPokemonList()) {
+            if (typeof pokemon.calculateEVAttackBonus === 'function') {
+                pokemon.calculateEVAttackBonus();
+            }
+            if (typeof pokemon._attack === 'function') {
+                pokemon._attack();
+            }
+        }
 
         refreshInterface();
         console.log('[Shared EVs] Sharing:', enabled ? 'ON' : 'OFF');
@@ -465,11 +446,12 @@
         observePokemon();
         subscribeToParty();
         createInterface();
+        refreshInterface();
 
         initialized = true;
         window.__sharedEVsV5Initialized = true;
 
-        console.log('[Shared EVs] Version 5.0 initialized!', {
+        console.log('[Shared EVs] Version 5.3.5 initialized!', {
             pokemon: getPokemonList().length,
             enabled
         });
@@ -487,20 +469,25 @@
             if (initialized) {
                 window.clearInterval(loader);
 
-                // Lightweight fallback: only re-checks the party
-                // and re-renders if a value changed (diffed writes).
+                // Lightweight fallback: observePokemon() already
+                // refreshes totals and the interface when needed.
                 window.setInterval(() => {
                     try {
                         observePokemon();
-                        refreshInterface();
                     } catch (error) {
                         console.error('[Shared EVs] Update error:', error);
                     }
                 }, CONFIG.FALLBACK_INTERVAL);
+            } else if (++loaderRetries >= CONFIG.LOADER_MAX_RETRIES) {
+                // Stop retrying instead of logging forever
+                // (e.g. left-column never rendered).
+                window.clearInterval(loader);
+                console.warn('[Shared EVs] Initialization aborted after',
+                    loaderRetries, 'retries');
             }
         } catch (error) {
             console.error('[Shared EVs] Initialization error:', error);
         }
-    }, 500);
+    }, CONFIG.LOADER_INTERVAL);
 
 })();
